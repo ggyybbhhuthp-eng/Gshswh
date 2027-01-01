@@ -1,0 +1,59 @@
+
+name: CHRONOS APK Build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.32.8'
+
+      - name: Extract Project
+        run: |
+          ZIP=$(find . -maxdepth 1 -type f -iname 'CHRONOS_Flutter_Project_FIXED*.zip' | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "CHRONOS ZIP dosyası bulunamadı!"
+            ls -la
+            exit 1
+          fi
+
+          echo "Using ZIP: $ZIP"
+          unzip -q -o "$ZIP"
+
+      - name: Prepare Android
+        run: |
+          cd chronos
+          flutter create --platforms=android --org com.chronos --project-name chronos .
+          python3 tool/patch_android.py
+          flutter pub get
+
+      - name: Build APK
+        run: |
+          cd chronos
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk ../CHRONOS.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHRONOS-APK
+          path: CHRONOS.apk
+          if-no-files-found: error
