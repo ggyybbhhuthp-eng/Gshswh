@@ -1,0 +1,47 @@
+
+name: CHRONOS APK Build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.32.8'
+
+      - name: Extract CHRONOS project
+        run: |
+          unzip -q -o CHRONOS_Flutter_Project_FIXED.zip
+          cd chronos
+          flutter create --platforms=android --org com.chronos --project-name chronos .
+          python3 tool/patch_android.py
+          flutter pub get
+
+      - name: Build release APK
+        run: |
+          cd chronos
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk ../CHRONOS.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHRONOS-APK
+          path: CHRONOS.apk
+          if-no-files-found: error
